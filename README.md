@@ -288,3 +288,12 @@ All endpoints (except `/api/health`, `/api/auth/login`, and `/api/cron/ingest`) 
 - **API-level RBAC:** Every route handler verifies session identity, role permissions, and district boundaries (`assertDistrictScope`) independently of frontend UI visibility.
 - **Input validation:** All API payloads and external NASA FIRMS CSV rows are validated with `zod` prior to database persistence.
 - **Data provenance & human oversight:** Synthetic fixture rows are explicitly flagged (`is_synthetic = true`) and displayed with demo banners; no automated process can classify a thermal anomaly as confirmed crop burning.
+
+
+## Supabase + Vercel migration notes
+
+This project can use Supabase PostgreSQL without rewriting its Drizzle ORM or custom authentication. Create a Supabase project and configure `DATABASE_URL` with a Supabase connection string. For IPv4-compatible Vercel connections, the Supabase shared Session Pooler (port 5432) is a conservative starting point. Include `sslmode=require` and URL-encode special characters in the password.
+
+Set `DATABASE_URL`, `FIRMS_API_KEY` (optional), `CRON_SECRET`, and `SESSION_SECRET` in Vercel project settings. Do not use `NEXT_PUBLIC_` prefixes for secrets. Retain the local database until a preview deployment has been tested.
+
+**Migration caveat:** Drizzle's config currently needs to be converted from JSON to an environment-aware JavaScript config (`drizzle.config.js`) before using `drizzle-kit push` with the Supabase URL. See the migration branch notes.
