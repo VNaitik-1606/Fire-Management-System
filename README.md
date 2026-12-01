@@ -172,6 +172,20 @@ Every environment variable is validated on backend startup in `src/lib/env.js`. 
 
 ---
 
+### Creating the first production administrator
+
+A fresh production database has no login accounts. Create the first state administrator from a trusted local terminal after the schema has been pushed to Supabase:
+
+```bash
+npm run admin:create
+```
+
+The command reads `DATABASE_URL` from your local `.env`, checks that the host is a Supabase endpoint, prompts for the administrator details, and creates one `admin` account. The password is entered without being displayed. The command refuses to run if an administrator already exists or the email is already registered.
+
+Run this only from a trusted machine with access to the production Supabase connection. Do not add the password to `.env`, shell history, or Git. The script is intended for one-time setup; it is not a public registration endpoint.
+
+---
+
 ## 8. Backend & Frontend Setup and Execution
 
 Because Next.js App Router serves both the backend REST API (`src/app/api/**`) and React frontend (`src/app/**`), a single server process runs both layers together.
