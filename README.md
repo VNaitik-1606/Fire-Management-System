@@ -44,7 +44,7 @@ This codebase is written **exclusively in JavaScript (`.js` / `.jsx`)** with no 
 ├── .env                        # Local runtime environment variables (gitignored)
 ├── .env.example                # Template environment file with placeholders
 ├── .gitignore                  # Excludes secrets, build artifacts, and node_modules
-├── drizzle.config.json         # Drizzle Kit configuration (points to src/db/schema.js)
+├── drizzle.config.js           # Environment-aware Drizzle Kit configuration
 ├── eslint.config.mjs           # ESLint flat configuration
 ├── jsconfig.json               # JavaScript path alias (@/* -> ./src/*)
 ├── next.config.mjs             # Next.js JavaScript configuration
@@ -128,7 +128,7 @@ This codebase is written **exclusively in JavaScript (`.js` / `.jsx`)** with no 
    ```bash
    cp .env.example .env
    ```
-4. Update `.env` with your PostgreSQL connection string and optional keys (see Section 6).
+4. Update `.env` with your PostgreSQL or Supabase connection string and optional keys (see Section 6).
 
 ---
 
@@ -138,13 +138,14 @@ Every environment variable is validated on backend startup in `src/lib/env.js`. 
 
 | Variable | Required | Exposure | Description |
 | --- | --- | --- | --- |
-| `DATABASE_URL` | **Yes** | Server only | PostgreSQL connection string (e.g. `postgresql://postgres:postgres@127.0.0.1:5432/app_db`) |
+| `DATABASE_URL` | **Yes** | Server only | PostgreSQL connection string. For Supabase, use the Shared Pooler URI with `sslmode=require`. |
 | `PORT` | No | Server only | HTTP server port (defaults to `3000`) |
 | `NODE_ENV` | No | Runtime | Managed by Next.js (`development` or `production`) |
 | `FRONTEND_URL` | No | Server only | Base origin URL for deployment reference (`http://localhost:3000`) |
 | `FIRMS_API_KEY` | No | Server only | NASA FIRMS API key (`FIRMS_MAP_KEY` also accepted). Never prefixed with `NEXT_PUBLIC_`. |
 | `CRON_SECRET` | No | Server only | Bearer token required by `POST /api/cron/ingest` for automated scheduler runs |
-| `SESSION_SECRET` | No | Server only | Reserved secret for production token/signing deployments |
+| `SESSION_SECRET` | No | Server only | Server-side session security configuration |
+| `SEED_DEMO_DATA` | No | Server only | Set to `true` only when intentionally loading demo fixtures; disabled by default |
 
 **Security rule:** No secret variable uses the `NEXT_PUBLIC_` prefix. All NASA FIRMS requests are proxied server-side.
 
@@ -152,21 +153,22 @@ Every environment variable is validated on backend startup in `src/lib/env.js`. 
 
 ## 7. Database Setup Instructions (PostgreSQL & Drizzle)
 
-1. Ensure PostgreSQL is running and `app_db` exists:
+1. Create a PostgreSQL database. For a local database, for example:
    ```bash
    createdb -U postgres app_db
    ```
-   *(If `app_db` already exists, skip this step.)*
-2. Push the schema defined in `src/db/schema.js`:
+   A Supabase project already includes a `postgres` database.
+2. Set `DATABASE_URL` in your local `.env` file. For Supabase, use the Shared Pooler connection string, keep `sslmode=require`, and URL-encode special characters in the password.
+3. Push the schema defined in `src/db/schema.js`:
    ```bash
-   npx drizzle-kit push --config=drizzle.config.json
+   npm run db:push
    ```
-3. Verify tables in PostgreSQL:
+4. Verify the tables:
    ```bash
-   psql "$DATABASE_URL" -c "\dt"
+   psql "$DATABASE_URL" -c "\\dt"
    ```
-   Expected tables: `districts`, `users`, `sessions`, `observations`, `incidents`, `incident_events`, `investigation_reports`, `ingest_runs`.
-4. **Automatic Seeding:** On the first request to `/login` or `/api/*`, `ensureSeeded()` idempotently populates 14 Punjab & Haryana district polygons, 10 staff accounts, 800+ geofenced demo detections (`is_synthetic = true`), and sample incident workflows if `districts` is empty.
+   Expected tables: `districts`, `users`, `sessions`, `observations`, `incidents`, `incident_events`, `investigation_reports`, and `ingest_runs`.
+5. **Demo data:** Seeding is disabled by default. To populate a local/demo database with the sample districts, users, observations, and incidents, set `SEED_DEMO_DATA=true` in `.env`. Do not enable this for production.
 
 ---
 
@@ -195,10 +197,10 @@ npm run lint
 
 ## 9. Running the Complete Application
 
-1. Start PostgreSQL and ensure `DATABASE_URL` in `.env` is valid.
+1. Ensure `DATABASE_URL` in `.env` points to your local PostgreSQL or Supabase database.
 2. Push schema changes:
    ```bash
-   npx drizzle-kit push --config=drizzle.config.json
+   npm run db:push
    ```
 3. Build and start the server:
    ```bash
@@ -207,7 +209,7 @@ npm run lint
 4. Open `http://localhost:3000` in your browser. Unauthenticated users are redirected to `/login`.
 
 ### Demonstration Accounts
-Password for all demo accounts: **`Firewatch@2026`**
+These accounts are created only when demo seeding is explicitly enabled with `SEED_DEMO_DATA=true`. Password for all demo accounts: **`Firewatch@2026`**. Do not enable demo seeding on a public production deployment.
 
 | Role | Email | Scope |
 | --- | --- | --- |
@@ -290,10 +292,20 @@ All endpoints (except `/api/health`, `/api/auth/login`, and `/api/cron/ingest`) 
 - **Data provenance & human oversight:** Synthetic fixture rows are explicitly flagged (`is_synthetic = true`) and displayed with demo banners; no automated process can classify a thermal anomaly as confirmed crop burning.
 
 
-## Supabase + Vercel migration notes
+## 14. Supabase + Vercel deployment
 
-This project can use Supabase PostgreSQL without rewriting its Drizzle ORM or custom authentication. Create a Supabase project and configure `DATABASE_URL` with a Supabase connection string. For IPv4-compatible Vercel connections, the Supabase shared Session Pooler (port 5432) is a conservative starting point. Include `sslmode=require` and URL-encode special characters in the password.
+1. Create a Supabase project and copy its **Shared Pooler** connection string. Use the session pooler on port `5432` as the starting point for Vercel deployments that need IPv4 connectivity. Keep `sslmode=require` and URL-encode special characters in the password.
+2. Set the following environment variables in Vercel for the Production environment (and Preview if needed):
+   - `DATABASE_URL`
+   - `SESSION_SECRET`
+   - `CRON_SECRET`
+   - `FIRMS_API_KEY` (optional; required for live NASA FIRMS ingestion)
+3. From a trusted local environment, with `DATABASE_URL` pointing to the intended Supabase database, run:
+   ```bash
+   npm run db:push
+   ```
+4. Deploy the project from the GitHub repository in Vercel and verify `/api/health` after deployment.
 
-Set `DATABASE_URL`, `FIRMS_API_KEY` (optional), `CRON_SECRET`, and `SESSION_SECRET` in Vercel project settings. Do not use `NEXT_PUBLIC_` prefixes for secrets. Retain the local database until a preview deployment has been tested.
+**Production data setup:** Demo seeding is disabled by default. Do not set `SEED_DEMO_DATA=true` in Vercel. A fresh production database also needs an administrator account provisioned through a controlled, one-time server-side process before users can sign in; this project does not provide public self-registration.
 
-**Migration caveat:** Drizzle's config currently needs to be converted from JSON to an environment-aware JavaScript config (`drizzle.config.js`) before using `drizzle-kit push` with the Supabase URL. See the migration branch notes.
+**Secret handling:** Never commit `.env` or place server secrets in variables prefixed with `NEXT_PUBLIC_`. Retain the local database until the Supabase-backed deployment has been tested.

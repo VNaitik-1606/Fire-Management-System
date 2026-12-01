@@ -10,12 +10,10 @@ build/
 dist/
 next-env.d.ts
 
-# Environment files and secrets
+# Environment variables and secrets
 .env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
+.env.*
+!.env.example
 
 # Logs and OS files
 npm-debug.log*
@@ -24,3 +22,14 @@ yarn-error.log*
 *.log
 .DS_Store
 Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# Vercel
+.vercel/
+
+# Tests and TypeScript build output
+coverage/
+*.tsbuildinfo

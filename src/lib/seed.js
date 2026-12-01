@@ -349,6 +349,8 @@ let seedPromise = null;
  * handler; the heavy work runs once per process and only on an empty database.
  */
 export async function ensureSeeded() {
+  if (process.env.SEED_DEMO_DATA !== "true") return;
+
   if (!seedPromise) {
     seedPromise = seed().catch((error) => {
       seedPromise = null;
